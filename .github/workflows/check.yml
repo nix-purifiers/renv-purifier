@@ -62,7 +62,7 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: |
           system=$(nix eval --raw --impure --expr builtins.currentSystem)
-          checks=(".#checks.$system.rebuild-release" ".#checks.$system.rebuild-package")
+          checks=(".#checks.$system.rebuild-release" ".#checks.$system.rebuild-package" ".#checks.$system.native-library" ".#checks.$system.native-projection")
           nix build -L "${checks[@]}"
           nix build -L --rebuild "${checks[@]}"
 

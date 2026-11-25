@@ -27,6 +27,33 @@ let
   # GitHub, a git repository, a URL, a local directory in the project and
   # Bioconductor. Its tests are R CMD check of its release.
   hello = build { src = ./fixtures/hello; };
+  nativeHello = build {
+    src = ./fixtures/hello;
+    nativeBridge = {
+      bridge = "embed/bridge.c";
+      header = "embed/native.h";
+      exports = [
+        "native_init"
+        "native_answer"
+        "native_dll_path"
+      ];
+      initialize = "native_init";
+      namespaces = [
+        "hello"
+        "hellohelper"
+        "jsonlite"
+        "glue"
+        "xml2"
+        "openssl"
+        "BiocGenerics"
+      ];
+      dlls = {
+        jsonlite = "jsonlite";
+        xml2 = "xml2";
+        openssl = "openssl";
+      };
+    };
+  };
 
   # A project that is not an R package, with a package locked as a zip file
   # and one from a directory outside the project, which the builder finds at
@@ -276,4 +303,15 @@ in
   # builds twice with `nix build --rebuild`: its release and its package.
   rebuild-release = hello.release;
   rebuild-package = hello.packages.hello;
+}
+// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  native-projection = nativeHello.projections.native;
+  native-library = nativeHello.packages.native-library;
+  native-dll-owner = import ./native-dll-owner.nix (
+    { inherit pkgs; } // nativeHello.packages.native-library.nativeContext
+  );
+  native-consumer = import ./native-consumer.nix {
+    inherit pkgs;
+    inherit (nativeHello) projections;
+  };
 }
