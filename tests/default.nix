@@ -68,13 +68,14 @@ let
   cransays = build {
     # The lock reader inspects project metadata during evaluation. Acquire the
     # same pinned source tree directly, without reading a derivation output.
-    src = (builtins.fetchTree {
-      type = "github";
-      owner = "r-hub";
-      repo = "cransays";
-      rev = "aeaa1397fdb453e0a5b710ddc03a3fa04a89cf39";
-      narHash = "sha256-pTht5lw1iQD0eks1TxLxcDSWxbwRQ9c66Px3jWL7Pww=";
-    }).outPath;
+    src =
+      (builtins.fetchTree {
+        type = "github";
+        owner = "r-hub";
+        repo = "cransays";
+        rev = "aeaa1397fdb453e0a5b710ddc03a3fa04a89cf39";
+        narHash = "sha256-pTht5lw1iQD0eks1TxLxcDSWxbwRQ9c66Px3jWL7Pww=";
+      }).outPath;
     lockFile = ./real/cransays/renv-purifier.lock.json;
   };
 
