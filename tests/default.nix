@@ -266,8 +266,15 @@ in
   '';
 
   conformance-external = runCommand "conformance-external" { } ''
-    diff -r --exclude=renv-purifier.lock.json ${./fixtures/hello} ${./fixtures/hello-external}
-    diff -r --exclude=renv-purifier.lock.json --exclude=renv.lock ${./fixtures/hello} ${./fixtures/hello-external-renv}
+    cp -r ${./fixtures/hello} hello
+    chmod -R u+w hello
+    # Strip only the native bridge fixture and its exact R packaging exclusion.
+    rm -r hello/embed
+    grep -Fxq "^embed$" hello/.Rbuildignore
+    grep -Fxv "^embed$" hello/.Rbuildignore > Rbuildignore
+    mv Rbuildignore hello/.Rbuildignore
+    diff -r --exclude=renv-purifier.lock.json hello ${./fixtures/hello-external}
+    diff -r --exclude=renv-purifier.lock.json --exclude=renv.lock hello ${./fixtures/hello-external-renv}
     test ! -e ${./fixtures/hello-external}/renv-purifier.lock.json
     test ! -e ${./fixtures/hello-external-renv}/renv-purifier.lock.json
     test ! -e ${./fixtures/hello-external-renv}/renv.lock
