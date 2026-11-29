@@ -45,25 +45,14 @@ let
   # kept outside the source, as a packaging flake builds a project its
   # author does not change.
   external = build {
-    src = lib.fileset.toSource {
-      root = ./fixtures/hello;
-      fileset = lib.fileset.difference ./fixtures/hello ./fixtures/hello/renv-purifier.lock.json;
-    };
+    src = ./fixtures/hello-external;
     lockFile = ./fixtures/hello/renv-purifier.lock.json;
   };
 
   # The hello fixture without renv.lock and without its purifier lockfile,
   # built from both lockfiles kept outside the source.
   externalRenvLock = build {
-    src = lib.fileset.toSource {
-      root = ./fixtures/hello;
-      fileset = lib.fileset.difference ./fixtures/hello (
-        lib.fileset.unions [
-          ./fixtures/hello/renv.lock
-          ./fixtures/hello/renv-purifier.lock.json
-        ]
-      );
-    };
+    src = ./fixtures/hello-external-renv;
     renvLock = ./fixtures/hello/renv.lock;
     lockFile = ./fixtures/hello/renv-purifier.lock.json;
   };
@@ -77,12 +66,16 @@ let
   # library, without the package. The purifier lockfile is kept outside the
   # project.
   cransays = build {
-    src = pkgs.fetchFromGitHub {
-      owner = "r-hub";
-      repo = "cransays";
-      rev = "aeaa1397fdb453e0a5b710ddc03a3fa04a89cf39";
-      sha256 = "031zzdi8sxzwx0xdfhqipk2rcd3hy494ydabgbs0129mbkk6sf55";
-    };
+    # The lock reader inspects project metadata during evaluation. Acquire the
+    # same pinned source tree directly, without reading a derivation output.
+    src =
+      (builtins.fetchTree {
+        type = "github";
+        owner = "r-hub";
+        repo = "cransays";
+        rev = "aeaa1397fdb453e0a5b710ddc03a3fa04a89cf39";
+        narHash = "sha256-pTht5lw1iQD0eks1TxLxcDSWxbwRQ9c66Px3jWL7Pww=";
+      }).outPath;
     lockFile = ./real/cransays/renv-purifier.lock.json;
   };
 
@@ -246,6 +239,11 @@ in
   '';
 
   conformance-external = runCommand "conformance-external" { } ''
+    diff -r --exclude=renv-purifier.lock.json ${./fixtures/hello} ${./fixtures/hello-external}
+    diff -r --exclude=renv-purifier.lock.json --exclude=renv.lock ${./fixtures/hello} ${./fixtures/hello-external-renv}
+    test ! -e ${./fixtures/hello-external}/renv-purifier.lock.json
+    test ! -e ${./fixtures/hello-external-renv}/renv-purifier.lock.json
+    test ! -e ${./fixtures/hello-external-renv}/renv.lock
     ${external.packages.env}/bin/Rscript -e 'stopifnot(identical(hello::hello("you")$glue, "Hello, you"))'
     ${externalRenvLock.packages.env}/bin/Rscript -e 'stopifnot(identical(hello::hello("you")$glue, "Hello, you"))'
     touch $out
