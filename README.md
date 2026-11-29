@@ -306,3 +306,19 @@ The purifier idea was inspired by nixcloud's
 [cargo (libnix)](https://github.com/nixcloud/cargo).
 
 Released under the MIT license; see [LICENSE](LICENSE).
+
+On Linux, an installed renv project can declare a `nativeBridge` to expose
+the same C ABI to native, Python FFI, and Java FFM consumers. Provide a
+project-relative C `bridge`, public `header`, `initialize` function, and list
+of `exports`. List the locked `namespaces` the bridge uses and map the names
+returned by R's `getLoadedDLLs()` to their owning namespaces in `dlls`.
+
+The builder links the original R SDK and verifies the selected namespace
+versions and native DLL paths in the original installed package libraries.
+The bridge can use its `SDK_HOME` and `RENV_PROJECT_LIBRARIES` build constants
+to choose that runtime and library set. The example initializes R once in a
+dedicated host process, owns R's process-wide environment and startup policy,
+uses the initializing native thread for calls, and leaves the library loaded
+for the process lifetime. It configures R's stack check using that thread's
+bounds. The author owns error containment, R rooting, and argument and result
+conversion at the C boundary.

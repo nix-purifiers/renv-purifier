@@ -3,3 +3,4 @@
 ^renv-purifier\.lock\.json$
 ^\.Rprofile$
 ^local$
+^embed$

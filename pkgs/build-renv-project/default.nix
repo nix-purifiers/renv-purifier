@@ -47,6 +47,7 @@
   makeWrapper,
   pkg-config,
   runCommand,
+  runCommandCC,
   linkFarm,
   gnutar,
   gzip,
@@ -93,6 +94,7 @@
   # `filter` of builtins.path. The default leaves out renv's project library
   # and the project's build outputs.
   srcFilter ? null,
+  nativeBridge ? null,
 }:
 let
   read = import ../../lib-overlays/default/lock.nix {
@@ -434,6 +436,48 @@ let
     lib.optional (package != null) "${package}/library" ++ [ "${library}/library" ]
   );
 
+  native =
+    import ./native-library.nix
+      {
+        inherit
+          lib
+          runCommandCC
+          python3
+          R
+          writeText
+          ;
+      }
+      {
+        source = filteredSrc;
+        installed = package;
+        dependencyLibrary = library;
+        specification = nativeBridge;
+        versions = lib.mapAttrs (_: entry: entry.Version) read.records // {
+          ${output.name} = output.version;
+        };
+      };
+  projections = lib.optionalAttrs (nativeBridge != null) (
+    purifier.nativeProjections {
+      producer = native;
+      libraries.application = "lib/libapplication.so";
+      includeDirectories = [ "include" ];
+      targetMetadata.application = {
+        abi = "c";
+        inherit (nativeBridge)
+          initialize
+          exports
+          namespaces
+          dlls
+          ;
+        originalSDK = toString R;
+        installedProject = toString package;
+        lockedLibrary = toString library;
+      };
+      system = stdenv.hostPlatform.system;
+      inherit runCommand python3;
+    }
+  );
+
   env = stdenv.mkDerivation {
     name = "renv-env";
     nativeBuildInputs = [ makeWrapper ];
@@ -515,6 +559,9 @@ let
     cellar = "${cellar}/cellar";
   };
 in
+assert lib.assertMsg (
+  nativeBridge == null || (package != null && stdenv.hostPlatform.isLinux)
+) "A renv native bridge requires an installed R package and Linux";
 # renv-purifier builds every package from source with the R it is given,
 # so a lock made with another R release builds as long as its packages
 # compile with this one. Old package versions sometimes do not.
@@ -524,13 +571,15 @@ lib.warnIf (read.rVersion != null && majorMinor R.version != majorMinor read.rVe
     packages = {
       inherit env;
     }
-    // lib.optionalAttrs (package != null) { ${output.name} = package; };
+    // lib.optionalAttrs (package != null) { ${output.name} = package; }
+    // lib.optionalAttrs (nativeBridge != null) { native-library = native; };
     inherit
       tests
       release
       library
       cellar
       interactive
+      projections
       ;
     fetches = lock.entries;
   }
